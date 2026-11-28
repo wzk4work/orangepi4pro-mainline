@@ -1,0 +1,20 @@
+# Build outputs
+build/
+out/
+dist/
+*.o
+*.ko
+*.cmd
+.*.cmd
+*.mod
+*.mod.c
+*.order
+*.symvers
+*.a
+*.d
+.tmp_versions/
+.cache.mk
+*.bak
+*.orig
+*~
+.DS_Store

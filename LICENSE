@@ -1,0 +1,15 @@
+GNU GENERAL PUBLIC LICENSE
+Version 2, June 1991
+
+Copyright (C) 1989, 1991 Free Software Foundation, Inc.
+51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA
+
+Everyone is permitted to copy and distribute verbatim copies
+of this license document, but changing it is not allowed.
+
+This repository follows the Linux kernel licensing model (GPL-2.0-only).
+Individual source files under oot/ retain their original SPDX headers and
+copyright notices from their respective upstream / Allwinner BSP authors.
+
+See https://www.gnu.org/licenses/old-licenses/gpl-2.0.txt for the full text
+of the GNU General Public License, version 2.
