@@ -1,5 +1,7 @@
 # Orange Pi 4 Pro (Allwinner A733 / `sun60iw2`) — Mainline Linux 7.3 Port
 
+**English** | [简体中文](README_zh.md)
+
 [![Kernel](https://img.shields.io/badge/Linux-7.3.6--sun60i%2B-blue)](https://github.com/wzk4work/linux-allwinner-a733)
 [![Board](https://img.shields.io/badge/Board-Orange%20Pi%204%20Pro%20(A733)-orange)](https://github.com/wzk4work/orangepi4pro-mainline)
 [![License](https://img.shields.io/badge/License-GPL--2.0--only-green)](LICENSE)
