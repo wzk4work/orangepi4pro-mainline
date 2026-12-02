@@ -46,7 +46,7 @@ orangepi4pro-mainline/
 | Subsystem | Driver Strategy | Auto-load | Verified Result |
 | :--- | :--- | :---: | :--- |
 | **CPU / SMP / CPUFreq** | Mainline `cpufreq-dt` + `sun60iw2` CCU | Yes | 8 cores online; A55 up to `1794 MHz`, A76 up to `2002 MHz` |
-| **Memory / eMMC / ZRAM** | Mainline `sunxi-mmc` + `zram` | Yes | 7.7 GiB usable RAM (256 MiB CMA), 468 GiB eMMC HS400 |
+| **Memory / eMMC / TF Card / ZRAM** | Mainline `sunxi-mmc` + `zram` | Yes | 7.7 GiB usable RAM (256 MiB CMA), 468 GiB eMMC HS400, TF card (`sdc0`) hot-plug & SDXC cold boot verified (`0d8394ca0`) |
 | **Clocks / Power Domains / WDT** | `ccu-sun60iw2{,-r,-rtc}`, mainline `sun55i-pck-600` (11 PDs), `sunxi-wdt` | Yes | Zero atomic-sleep warnings (`ccu_helper_wait_for_lock` atomic poll fix), 16 s WDT |
 | **PMIC / Thermal / SID / RTC** | `axp8191` (39 rails), `sun8i-thermal` (5 zones), `sunxi-sid`, `rtc-hym8563` | Yes | Calibrated `cpub/cpul/gpu/npu/ddr` sensors; `/dev/rtc0` working |
 | **Gigabit Ethernet (`end0`)** | Mainline `dwmac-sun55i` (GMAC210 glue) + `motorcomm` YT8531 | Yes | `1000Mbps/Full` (`rgmii-rxid`, 125 MHz clk-out) |
@@ -54,7 +54,7 @@ orangepi4pro-mainline/
 | **PCIe RC** | Ported to Linux 7.3 `msi_create_parent_irq_domain` | Yes | Root bridge `1f6d:abcd (rev 01)` enumerated |
 | **Wi-Fi 6 (`wlan0`)** | In-tree `aic8800_bsp` + `aic8800_fdrv` (SDIO 208 MHz) | Yes | 5 GHz Wi-Fi 6 auto-connect, 0% packet loss |
 | **Bluetooth 5.4 (`hci0`)** | `aic8800_btlpm` (`gpiod`) + `uart1` (1.5 Mbps) + 1.8 V `BLDO5/CLDO1` | Yes | Auto-attached `hci0 UP RUNNING` (HCI/LMP `0xd`), BLE scan OK |
-| **PowerVR BXM-4-64 GPU** | Mainline `drivers/gpu/drm/imagination` (`powervr.ko`) + upstream firmware | Yes | `/dev/dri/card0` + `renderD128`; `BVNC=36.56.104.183`, `DEV_QUERY`/`CREATE_BO`/`CREATE_VM_CONTEXT` & GPU IRQ pass |
+| **PowerVR BXM-4-64 GPU** | Mainline `drivers/gpu/drm/imagination` (`powervr.ko`) + upstream firmware + Mesa `26.1.6` | Yes | `/dev/dri/card0` + `renderD128`; `BVNC=36.56.104.183`; **Vulkan 1.2.354 & Zink OpenGL/GLES verified on Debian 13 (`trixie-backports` Mesa `26.1.6`)** |
 | **HDMI 2.0 + Desktop** | `sunxidrm.ko` + `10-sunxi-drm.conf` | Yes | `/dev/dri/card1` (`HDMI-A-1` + `Writeback-1`), `lightdm` + `Xorg :0` + `xfce4-session` auto-start |
 | **Dual Audio + DMA v106** | `sunxi-dma.ko` + `snd_soc_es8323` (ES8389@`0x10`) + `snd_soc_sunxi_*` | Yes | `card 0: sndi2s4` + `card 1: allwinner-hdmi`; playback & WAV capture pass, DMA IRQ incrementing cleanly |
 | **VIP9000 NPU** | `vipcore.ko` (VIPLite `2.0.3.5-AW`, 7.3 `mmap_lock` write-lock fixed) | Yes | `/dev/vipcore` at 1008 MHz; `vpm_run` `sample.txt` (`12.89 ms`) & `yolov5.nb` (`126.44 ms`), **0 kernel `WARNING`** |
@@ -127,7 +127,7 @@ KERNEL_SRC=../linux-allwinner-a733 ./scripts/build-kernel.sh
 
 ## Known Limitations & Upstream Notes
 
-- **PowerVR Userspace Vulkan**: Kernel driver (`powervr.ko`) and official firmware (`rogue_36.56.104.183_v1.fw`) are ready and verified via UAPI, but Debian 12 ships Mesa `22.3.6` / `libdrm 2.4.114`. Open-source PowerVR Vulkan requires **Mesa 24.1+ / `libdrm >= 2.4.119`** (build into an isolated prefix or use Debian 13+).
+- **PowerVR Userspace Vulkan**: Verified end-to-end on **Debian 13 (Trixie)** with `mesa-vulkan-drivers` **`26.1.6-1~bpo13+1`** from `trixie-backports` (`PVR_I_WANT_A_BROKEN_VULKAN_DRIVER=1 vulkaninfo --summary` detects `PowerVR B-Series BXM-4-64 MC1` / `0x36104183`, and Mesa Zink runs OpenGL 2.1 / GLES 2.0 on GPU hardware with 0 kernel warnings). Note that Debian 12's Mesa `22.3.6` is too old; see [`docs/debian13-upgrade-guide.md`](docs/debian13-upgrade-guide.md).
 - **Mainline `etnaviv` for NPU**: Real hardware registers on A733 report **VeriSilicon VIP9000** (`chipModel=0x9000`, `chipRevision=0x9202`, `productID=0x1000003b`). Linux 7.3.6 `etnaviv_hwdb.c` currently only covers up to `0x8000`. Use `vipcore.ko` for hardware inference today; `CONFIG_DRM_ETNAVIV=m` is already enabled for future upstream work.
 - **`sunxidrm.ko` module unloading**: Do not hot-unload `sunxidrm` at runtime (`rmmod sunxidrm`); reboot to test newly built `sunxidrm.ko`.
 - **Early-boot GPIO bank dummy regulator logs**: Non-fatal `using dummy regulator` messages for early-boot GPIO banks (`PB..PJ`, `PL/PM`) and unconnected `Goodix-TS` are intentionally left as in vendor BSP to avoid introducing early-boot probe-defer hazards before `axp8191` probes.
@@ -136,7 +136,8 @@ KERNEL_SRC=../linux-allwinner-a733 ./scripts/build-kernel.sh
 
 ## Documentation
 
-- Detailed Chinese porting retrospective & 15 real-world hardware/kernel pitfalls: [`docs/porting-guide.md`](docs/porting-guide.md)
+- Detailed Chinese porting retrospective & 16 real-world hardware/kernel pitfalls: [`docs/porting-guide.md`](docs/porting-guide.md)
+- Debian 12 → Debian 13 (Trixie) in-place upgrade, Mesa 26.1.6 PowerVR Vulkan/Zink verification & TF card cold-boot notes (CN): [`docs/debian13-upgrade-guide.md`](docs/debian13-upgrade-guide.md)
 
 ## License
 

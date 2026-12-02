@@ -151,6 +151,7 @@ Allwinner A733（`sun60iw2`）在 Linux 7.3 主线中尚未合入完整 SoC 支�
 - **问题 A**：原厂 `aic8800_fdrv` 在禁用 OOB 唤醒时，`rwnx_register_hostwake_irq()` 返回 `-1`，导致刚创建出 `wlan0` 就把整个设备 probe 回滚失败。修复为直接 `return 0`。
 - **问题 B**：原厂 `aic8800_btlpm` 初始化时会把 `bt_rst_n` 拉低脉冲一次，如果在 `aic8800_bsp` 已刷完 BT 固件之后加载，会直接把刚启动的蓝牙核复位。改为直接以 `GPIOD_OUT_LOW`（因 DTS 标了 `GPIO_ACTIVE_LOW`，物理引脚为高电平释放复位）初始化。
 - **问题 C（备忘）**：原厂 `aic_bsp_driver.c` 解析 `aichw.conf` 时写了 `*(unsigned long *)((unsigned long)aicbt_info + offset) = val`，在 arm64 上会写 8 字节踩坏相邻的 `u32` 字段（例如写 `LPM_ENABLE` 会把紧挨着的 `txpwr_lvl` 清零）。如未来使用 `aichw.conf`，务必把 `TXPWR_LVL` 放最后或改成 `*(u32 *)`。
+- **问题 D（冷启蓝牙附着竞态、`rfkill` 软阻塞与 `bt_wake` 唤醒脉冲）**：在 `uInitrd` 默认启动、Debian 13 (`systemd 257`) 及无连网冷启场景下，`/usr/lib/orangepi/orangepi-hardware-optimization` 需同时等待 `/proc/bluetooth/sleep/btwrite` 和 `/sys/class/net/wlan0` 后 `sleep 1`，先遍历 `/sys/class/rfkill/rfkill*` 解除 `bluetooth` 软阻塞，再在重试循环中写 `lpm=0`、对 `btwrite` 发出 `0 → 1` 上升沿唤醒脉冲（间隔 `0.2s`），并以 `hciattach_opi -n -s 1500000 /dev/ttyS1 aic 1500000 flow` 附着，方可确保无连网冷启 100% 自动拉起 `hci0 UP RUNNING`。
 
 ### 坑 8：PowerVR GPU 的真实 BVNC 不是文档常见型号
 - **现象**：按常见资料配置 PowerVR 固件，驱动报 `Unknown GPU!`。
@@ -226,6 +227,14 @@ Allwinner A733（`sun60iw2`）在 Linux 7.3 主线中尚未合入完整 SoC 支�
 | `strncpy`（带 `-Werror=stringop-truncation`） | `strscpy` / `memcpy` |
 | `of_get_named_gpio` 遗留接口 | 优先改 `devm_gpiod_get_optional`，或仅在 BSP 兼容层提供极简 `of_gpio.h` 垫片 |
 
+### 坑 16：TF 卡槽 `&sdc0` CD 极性反转与 40 秒防抖延迟
+- **现象**：将系统烧录至 TF 卡并从 TF 卡冷启时，U-Boot 可正常从 `SD/MMC 0` 加载 `7.3.6-sun60i+` 内核，但进入 Linux 后 `4020000.sdmmc`（`&sdc0`）打印 `Got CD GPIO` 并初始化后完全不枚举 TF 卡，导致 `initramfs` 卡死等待根分区。
+- **根因**：
+  1. 实机读取 `/sys/kernel/debug/gpio` 确认：Orange Pi 4 Pro 的 TF 卡槽检测引脚 `PF6`（`gpio-166`）**插卡为高电平（`in hi`）、拔卡为低电平（`in lo`）**；原厂 6.6 DTB 同时写了 `GPIO_ACTIVE_LOW` 与 `cd-inverted;`（负负得正 = 高电平有效），而 7.3.6 DTS 漏写 `cd-inverted` 导致主线 `sunxi-mmc` 将插卡误判为无卡。
+  2. `cd-debounce-delay-ms = <40000>;` 直接沿用了 BSP 微秒值，在主线 `mmc_of_parse()` 中被解释为 **40 秒**防抖延迟。
+  3. `&sdc0` 的 `vqmmc-supply` 固定在 3.3V，需移除 `sd-uhs-sdr50/ddr50/sdr104` 避免无效的 1.8V 切换尝试。
+- **解法**：在 `sun60i-a733-orangepi-4-pro.dts` 的 `&sdc0` 中改为 `cd-gpios = <&pio PF 6 (GPIO_ACTIVE_HIGH | GPIO_PULL_UP)>;`、`cd-debounce-delay-ms = <200>;`、`/delete-property/ sd-uhs-*` 及 `max-frequency = <50000000>;`（`linux-allwinner-a733` commit `0d8394ca0`）。修复后 7.3.6 下 TF 卡热插拔与冷启引导均 100% 通过。
+
 ---
 
 ## 四、后续使用与维护注意事项
@@ -252,7 +261,7 @@ Allwinner A733（`sun60iw2`）在 Linux 7.3 主线中尚未合入完整 SoC 支�
    - 每次更新 `oot-drm/sunxidrm.ko` 后，若导出符号变化，记得带着 `KBUILD_EXTRA_SYMBOLS=<REPO_ROOT>/oot/oot-drm/Module.symvers` 重编 `oot-sound` 并重新执行 `sudo depmod -a 7.3.6-sun60i+`。
    - 若执行 `update-initramfs -u -k 7.3.6-sun60i+`，必须确保 `/boot/config-7.3.6-sun60i+` 存在，并用 `mkimage -A arm -T ramdisk` 转为 `uInitrd`。
 4. **GPU 用户态 Vulkan 与 NPU OpenCV 现状提醒**：
-   - **PowerVR GPU**：内核主线驱动与固件已 100% 就绪；但 Debian 12 自带的 Mesa 为 `22.3.6` / `libdrm 2.4.114`，尚早于上游开源 PowerVR Vulkan 驱动要求的 Mesa `24.1+` / `libdrm >= 2.4.119`。如需体验开源 Vulkan 3D，建议在独立前缀（如 `/opt/mesa-pvr`）或升级至 Debian 13 (Trixie) 后构建新版 Mesa，切勿直接覆盖系统库。
+   - **PowerVR GPU**：内核主线驱动与固件已 100% 就绪；升级至 **Debian 13 (Trixie)** 并从 `trixie-backports` 安装 **Mesa `26.1.6-1~bpo13+1`** 后，已实测直接跑通 **PowerVR BXM-4-64 MC1 开源 Vulkan 1.2 + Zink OpenGL/GLES 硬件渲染**（详见 [`debian13-upgrade-guide.md`](debian13-upgrade-guide.md)）。
    - **NPU YOLOv5**：`/opt/yolov5/model/yolov5.nb` 已可通过 `vpm_run` 直接跑满硬件推理（126.4 ms）；原厂 `/opt/yolov5/yolov5` 二进制本身在 6.6 与 7.3.6 下都依赖 `libopencv_*.so.4.5`（系统装的是 4.6），如需直接跑该 Demo 二进制可自行源码重编链接系统 OpenCV 4.6。
    - **主线 `etnaviv`**：A733 NPU 为 VIP9000（`model=0x9000, pid=0x1000003b`），待 Linux 主线 `etnaviv_hwdb.c` 与 Mesa Teflon 合入 VIP9000 支持后即可无缝衔接当前已开启的 `CONFIG_DRM_ETNAVIV=m`。
 5. **串口测试与看门狗注意**：
