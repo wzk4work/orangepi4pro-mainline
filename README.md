@@ -2,7 +2,7 @@
 
 **English** | [简体中文](README_zh.md)
 
-[![Kernel](https://img.shields.io/badge/Linux-7.3.6--sun60i%2B-blue)](https://github.com/wzk4work/linux-allwinner-a733)
+[![Kernel](https://img.shields.io/badge/Linux-7.3.6--sun60i--net%2B-blue)](https://github.com/wzk4work/linux-allwinner-a733)
 [![Board](https://img.shields.io/badge/Board-Orange%20Pi%204%20Pro%20(A733)-orange)](https://github.com/wzk4work/orangepi4pro-mainline)
 [![License](https://img.shields.io/badge/License-GPL--2.0--only-green)](LICENSE)
 
@@ -41,7 +41,7 @@ orangepi4pro-mainline/
 
 ---
 
-## Hardware Support Matrix (Cold-Boot Verified on `7.3.6-sun60i+`)
+## Hardware Support Matrix (Cold-Boot Verified on `7.3.6-sun60i-net+`)
 
 | Subsystem | Driver Strategy | Auto-load | Verified Result |
 | :--- | :--- | :---: | :--- |
@@ -60,6 +60,7 @@ orangepi4pro-mainline/
 | **VIP9000 NPU** | `vipcore.ko` (VIPLite `2.0.3.5-AW`, 7.3 `mmap_lock` write-lock fixed) | Yes | `/dev/vipcore` at 1008 MHz; `vpm_run` `sample.txt` (`12.89 ms`) & `yolov5.nb` (`126.44 ms`), **0 kernel `WARNING`** |
 | **Mainline `etnaviv`** | `CONFIG_DRM_ETNAVIV=m` | Ready | Module loads cleanly; VIP9000 (`model=0x9000, pid=0x1000003b`) awaits upstream `etnaviv_hwdb.c` support |
 | **CedarX VPU** | `sunxi-ve.ko` (`ve`/`ve1`/`ve2`) | Yes | `/dev/cedar_dev` auto-registered & openable |
+| **TUN / Policy Routing / Netfilter** | Built-in `TUN`, `IP_MULTIPLE_TABLES`, `IPV6_MULTIPLE_TABLES` + `nf_tables`/`NAT`/`TPROXY`/`iptables` modules | Yes | `ip rule`, `ip -6 rule`, `nft`, and `mihomo` TUN transparent proxy verified out of the box (uImage `22.41 MiB < 28 MiB`) |
 
 ---
 
@@ -71,30 +72,30 @@ orangepi4pro-mainline/
 1. Download the prebuilt archive from [Releases](https://github.com/wzk4work/orangepi4pro-mainline/releases) and verify its checksum:
    ```bash
    sha256sum -c SHA256SUMS
-   sudo tar -xzf orangepi4pro-linux-7.3.6-sun60i-r1.tar.gz -C /
-   sudo depmod -a 7.3.6-sun60i+
+   sudo tar -xzf orangepi4pro-linux-7.3.6-sun60i-net-r2.tar.gz -C /
+   sudo depmod -a 7.3.6-sun60i-net+
    ```
 2. Download the official PowerVR GPU firmware (not redistributed in Git/Release for license cleanliness):
    ```bash
    ./scripts/fetch-firmware.sh
    ```
-3. Boot `7.3.6-sun60i+` from the U-Boot serial console (`115200 8N1`) to test safely before making it default:
+3. Boot `7.3.6-sun60i-net+` from the U-Boot serial console (`115200 8N1`) to test safely before making it default:
    ```text
-   mmc dev 2; mmc rescan
+   mmc dev 2; mmc rescan; part list mmc 2
    load mmc 2:1 0x41000000 /boot/uImage-7.3.6-a733-test
    load mmc 2:1 0x43000000 /boot/dtb-7.3.6-a733-test/allwinner/sun60i-a733-orangepi-4-pro.dtb
    fdt addr 0x43000000; fdt resize 65536
    setenv bootargs 'console=ttyS0,115200 earlycon=uart,mmio32,0x02500000 root=PARTUUID=<YOUR-ROOT-PARTUUID> rootfstype=ext4 rootwait rw panic=5 oops=panic'
    bootm 0x41000000 - 0x43000000
    ```
-4. *(Optional)* Only after verifying everything on your board, switch `/boot/orangepiEnv.txt` to boot `7.3.6-sun60i+` by default:
+4. *(Optional)* Only after verifying everything on your board, switch `/boot/orangepiEnv.txt` to boot `7.3.6-sun60i-net+` by default:
    ```bash
-   sudo cp /boot/uImage-7.3.6-a733-test /boot/uImage-7.3.6-sun60i+
-   sudo cp /boot/uInitrd-7.3.6-a733-test /boot/uInitrd-7.3.6-sun60i+
-   sudo mkdir -p /boot/dtb-7.3.6-sun60i+/allwinner
+   sudo cp /boot/uImage-7.3.6-a733-test /boot/uImage-7.3.6-sun60i-net+
+   sudo cp /boot/uInitrd-7.3.6-a733-test /boot/uInitrd-7.3.6-sun60i-net+
+   sudo mkdir -p /boot/dtb-7.3.6-sun60i-net+/allwinner
    sudo cp /boot/dtb-7.3.6-a733-test/allwinner/sun60i-a733-orangepi-4-pro.dtb \
-           /boot/dtb-7.3.6-sun60i+/allwinner/sun60i-a733-orangepi-4-pro.dtb
-   sudo sed -i 's/^kernel_release=.*/kernel_release=7.3.6-sun60i+/' /boot/orangepiEnv.txt
+           /boot/dtb-7.3.6-sun60i-net+/allwinner/sun60i-a733-orangepi-4-pro.dtb
+   sudo sed -i 's/^kernel_release=.*/kernel_release=7.3.6-sun60i-net+/' /boot/orangepiEnv.txt
    ```
 
 ---

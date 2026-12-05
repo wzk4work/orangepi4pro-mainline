@@ -2,7 +2,7 @@
 
 [English](README.md) | **简体中文**
 
-[![Kernel](https://img.shields.io/badge/Linux-7.3.6--sun60i%2B-blue)](https://github.com/wzk4work/linux-allwinner-a733)
+[![Kernel](https://img.shields.io/badge/Linux-7.3.6--sun60i--net%2B-blue)](https://github.com/wzk4work/linux-allwinner-a733)
 [![Board](https://img.shields.io/badge/Board-Orange%20Pi%204%20Pro%20(A733)-orange)](https://github.com/wzk4work/orangepi4pro-mainline)
 [![License](https://img.shields.io/badge/License-GPL--2.0--only-green)](LICENSE)
 
@@ -41,7 +41,7 @@ orangepi4pro-mainline/
 
 ---
 
-## 外设支持矩阵（`7.3.6-sun60i+` 冷启动实测通过）
+## 外设支持矩阵（`7.3.6-sun60i-net+` 冷启动实测通过）
 
 | 子系统 | 驱动方案 | 冷启动自动加载 | 实机实测结果 |
 | :--- | :--- | :---: | :--- |
@@ -60,6 +60,7 @@ orangepi4pro-mainline/
 | **VIP9000 NPU** | `vipcore.ko`（VIPLite `2.0.3.5-AW`，已修 7.3 `mmap_lock` 写锁） | 是 | `/dev/vipcore` (1008 MHz)；`vpm_run` 实跑 `sample.txt` (`12.89 ms`) 与 `yolov5.nb` (`126.44 ms`)，**0 内核 `WARNING`** |
 | **主线 `etnaviv`** | `CONFIG_DRM_ETNAVIV=m` | 模块就绪 | 模块可正常加载；VIP9000 (`model=0x9000, pid=0x1000003b`) 待上游 `etnaviv_hwdb.c` 合入支持 |
 | **CedarX VPU** | `sunxi-ve.ko` (`ve`/`ve1`/`ve2`) | 是 | `/dev/cedar_dev` 自动注册且可正常打开 |
+| **TUN / 策略路由 / Netfilter** | 内建 `TUN`、`IP_MULTIPLE_TABLES`、`IPV6_MULTIPLE_TABLES` + `nf_tables`/`NAT`/`TPROXY`/`iptables` 模块 | 是 | `ip rule`、`ip -6 rule`、`nft` 与 `mihomo` TUN 透明代理开箱即用（uImage `22.41 MiB < 28 MiB`） |
 
 ---
 
@@ -71,30 +72,30 @@ orangepi4pro-mainline/
 1. 从 [Releases](https://github.com/wzk4work/orangepi4pro-mainline/releases) 下载预编译包并校验 SHA256：
    ```bash
    sha256sum -c SHA256SUMS
-   sudo tar -xzf orangepi4pro-linux-7.3.6-sun60i-r1.tar.gz -C /
-   sudo depmod -a 7.3.6-sun60i+
+   sudo tar -xzf orangepi4pro-linux-7.3.6-sun60i-net-r2.tar.gz -C /
+   sudo depmod -a 7.3.6-sun60i-net+
    ```
 2. 拉取官方 PowerVR GPU 固件（为保持许可证洁净，固件不直接打包在 Git/Release 中）：
    ```bash
    ./scripts/fetch-firmware.sh
    ```
-3. 通过串口（`115200 8N1`）进入 U-Boot 手动旁路引导 `7.3.6-sun60i+` 进行验证：
+3. 通过串口（`115200 8N1`）进入 U-Boot 手动旁路引导 `7.3.6-sun60i-net+` 进行验证：
    ```text
-   mmc dev 2; mmc rescan
+   mmc dev 2; mmc rescan; part list mmc 2
    load mmc 2:1 0x41000000 /boot/uImage-7.3.6-a733-test
    load mmc 2:1 0x43000000 /boot/dtb-7.3.6-a733-test/allwinner/sun60i-a733-orangepi-4-pro.dtb
    fdt addr 0x43000000; fdt resize 65536
    setenv bootargs 'console=ttyS0,115200 earlycon=uart,mmio32,0x02500000 root=PARTUUID=<你的根分区PARTUUID> rootfstype=ext4 rootwait rw panic=5 oops=panic'
    bootm 0x41000000 - 0x43000000
    ```
-4. *（可选）* 确认所有业务满足预期后，再将默认启动内核切换为 `7.3.6-sun60i+`：
+4. *（可选）* 确认所有业务满足预期后，再将默认启动内核切换为 `7.3.6-sun60i-net+`：
    ```bash
-   sudo cp /boot/uImage-7.3.6-a733-test /boot/uImage-7.3.6-sun60i+
-   sudo cp /boot/uInitrd-7.3.6-a733-test /boot/uInitrd-7.3.6-sun60i+
-   sudo mkdir -p /boot/dtb-7.3.6-sun60i+/allwinner
+   sudo cp /boot/uImage-7.3.6-a733-test /boot/uImage-7.3.6-sun60i-net+
+   sudo cp /boot/uInitrd-7.3.6-a733-test /boot/uInitrd-7.3.6-sun60i-net+
+   sudo mkdir -p /boot/dtb-7.3.6-sun60i-net+/allwinner
    sudo cp /boot/dtb-7.3.6-a733-test/allwinner/sun60i-a733-orangepi-4-pro.dtb \
-           /boot/dtb-7.3.6-sun60i+/allwinner/sun60i-a733-orangepi-4-pro.dtb
-   sudo sed -i 's/^kernel_release=.*/kernel_release=7.3.6-sun60i+/' /boot/orangepiEnv.txt
+           /boot/dtb-7.3.6-sun60i-net+/allwinner/sun60i-a733-orangepi-4-pro.dtb
+   sudo sed -i 's/^kernel_release=.*/kernel_release=7.3.6-sun60i-net+/' /boot/orangepiEnv.txt
    ```
 
 ---
