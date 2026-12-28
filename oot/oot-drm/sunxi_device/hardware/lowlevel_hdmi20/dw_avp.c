@@ -753,6 +753,11 @@ int dw_audio_set_info(void *data)
 	struct dw_audio_s *audio = dw_get_audio();
 	int ret = 0;
 
+	if (IS_ERR_OR_NULL(hdmi) || IS_ERR_OR_NULL(audio)) {
+		hdmi_wrn("dw hdmi not initialized yet, skip audio set info\n");
+		return -1;
+	}
+
 	mutex_lock(&hdmi->aud_lock_params);
 	ret = _dw_audio_param_reset(audio);
 	if (ret != 0) {
@@ -809,7 +814,14 @@ int dw_audio_on(void)
 {
 	int ret = 0;
 	struct dw_hdmi_dev_s *hdmi = dw_get_hdmi();
-	struct dw_audio_s *audio = &hdmi->audio_dev;
+	struct dw_audio_s *audio;
+
+	if (IS_ERR_OR_NULL(hdmi)) {
+		hdmi_wrn("dw hdmi not initialized yet, skip audio on\n");
+		return -1;
+	}
+
+	audio = &hdmi->audio_dev;
 
 	_dw_audio_param_print(audio);
 

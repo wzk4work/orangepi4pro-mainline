@@ -434,6 +434,11 @@ int sunxi_hdmi_audio_set_info(hdmi_audio_t *info)
 	int ret = 0;
 	struct dw_audio_s data;
 
+	if (IS_ERR_OR_NULL(sunxi_hdmi)) {
+		hdmi_wrn("sunxi hdmi not bound yet, skip audio set info\n");
+		return -1;
+	}
+
 	if (IS_ERR_OR_NULL(info)) {
 		shdmi_err(info);
 		return -1;
@@ -459,6 +464,12 @@ int sunxi_hdmi_audio_set_info(hdmi_audio_t *info)
 int sunxi_hdmi_audio_enable(void)
 {
 	int ret = 0;
+
+	if (IS_ERR_OR_NULL(sunxi_hdmi)) {
+		hdmi_wrn("sunxi hdmi not bound yet, skip audio enable\n");
+		return -1;
+	}
+
 	mutex_lock(&sunxi_hdmi->lock_config);
 	ret = dw_audio_on();
 	mutex_unlock(&sunxi_hdmi->lock_config);
