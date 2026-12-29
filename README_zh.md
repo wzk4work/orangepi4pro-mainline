@@ -47,13 +47,13 @@ orangepi4pro-mainline/
 | :--- | :--- | :---: | :--- |
 | **CPU / SMP / CPUFreq** | 主线 `cpufreq-dt` + `sun60iw2` CCU | 是 | 8 核全上线；A55 最高 `1794 MHz`，A76 最高 `2002 MHz` |
 | **Pinctrl / GPIO / IRQ** | **主线 `pinctrl-sun60i-a733` + `pinctrl-sun55i-a523-r`**（DT `allwinner,pinmux`） | 是 | 零自维护 pinctrl 源码；165 组引脚与全部 IRQ bank（`PB..PK`、`PL..PM`）验证通过 |
-| **内存 / eMMC / TF 卡 / ZRAM** | 主线 `sunxi-mmc` + `zram` | 是 | 7.7 GiB 可用内存（256 MiB CMA），468 GiB eMMC HS400，TF 卡槽（`sdc0`）热插拔与 SDXC 冷启已验证 |
+| **内存 / eMMC / TF 卡 / ZRAM** | 主线 `sunxi-mmc` + `zram` | 是 | 7.7 GiB 可用内存（256 MiB CMA），468 GiB eMMC `50 MHz` DDR52（直读 ~40 MB/s），TF 卡槽（`sdc0`）`50 MHz` 热插拔与 SDXC 冷启已验证 |
 | **时钟 / 电源域 / 看门狗** | `ccu-sun60iw2{,-r,-rtc}`、主线 `sun55i-pck-600` (11 PD)、`sunxi-wdt` | 是 | 上游 7.4 已原生合入 `ccu_helper_wait_for_lock` 原子轮询，零告警，16 秒硬件看门狗 |
 | **PMIC / 温控 / SID / RTC** | `axp8191` (39 路稳压)、`sun8i-thermal` (5 温区)、`sunxi-sid`、`rtc-hym8563` | 是 | `cpub/cpul/gpu/npu/ddr` 校准温区读数正常；`/dev/rtc0` 读写正常 |
 | **千兆以太网 (`end0`)** | 主线 `dwmac-sun55i`（GMAC210 胶水）+ `motorcomm` YT8531 | 是 | `1000Mbps/Full`（`rgmii-rxid`，125 MHz 时钟输出） |
 | **USB 3.1 / 2.0 / 1.1** | `xhci-hcd`、`ehci`/`ohci`、Cadence Combophy、`onboard_usb_dev` | 是 | Bus 01–06 全识别（含 10 Gbps USB 3.1 根集线器与板载 4 口 Hub） |
 | **PCIe RC** | 主线 `msi_create_parent_irq_domain` | 是 | 成功枚举根桥 `1f6d:abcd (rev 01)` |
-| **Wi-Fi 6 (`wlan0`)** | 树内集成 `aic8800_bsp` + `aic8800_fdrv`（已适配 7.4 `nl80211_key_type`） | 是 | 5 GHz Wi-Fi 6 80 MHz HE 开机自动连接，0% 丢包 |
+| **Wi-Fi 6 (`wlan0`)** | 树内集成 `aic8800_bsp` + `aic8800_fdrv`（已适配 7.4 `nl80211_key_type`） | 是 | 5 GHz Wi-Fi 6 80 MHz HE 开机自动连接（`50 MHz` SDR25 SDIO，SSH 实测 ~9 MB/s），0% 丢包 |
 | **蓝牙 5.4 (`hci0`)** | `aic8800_btlpm` (`gpiod`) + `uart1` (1.5 Mbps) + 1.8V `BLDO5/CLDO1` | 是 | 开机自动附着 `hci0 UP RUNNING`（HCI/LMP `0xd`），BLE 扫描正常 |
 | **PowerVR BXM-4-64 GPU** | 主线 `drivers/gpu/drm/imagination` (`powervr.ko`) + 官方开源固件 + Mesa `26.1.6` | 是 | `/dev/dri/card0` + `renderD128`；`BVNC=36.56.104.183`；**Debian 13 (`trixie-backports` Mesa `26.1.6`) 实测跑通 Vulkan 1.2 与 Zink OpenGL/GLES** |
 | **HDMI 2.0 + 桌面** | `sunxidrm.ko`（已适配 7.4 `atomic_create_state`）+ `10-sunxi-drm.conf` | 是 | `/dev/dri/card1` (`HDMI-A-1` + `Writeback-1`)，`lightdm` + `Xorg :0` + `xfce4-session` 自动启动 |
@@ -67,36 +67,39 @@ orangepi4pro-mainline/
 
 ## 快速体验（预编译 Release — 安全旁路安装）
 
-> [!IMPORTANT]
-> 旁路安装**不会修改 `/boot/orangepiEnv.txt`**。原厂 `6.6.98` 内核始终作为默认安全回退项保留，任何时候断电重启即可回到 6.6。
+> [!TIP]
+> 新装用户可直接下载烧录开箱即用的 **Debian 13.8 XFCE + Linux `7.4.0-sun60i-net+` + Mesa `26.1.6`** 社区镜像：[**`v7.4.0-debian13-r2`**](https://github.com/wzk4work/orangepi4pro-mainline/releases/tag/v7.4.0-debian13-r2)。
 
-1. 从 [Releases](https://github.com/wzk4work/orangepi4pro-mainline/releases) 下载预编译包并校验 SHA256：
+> [!IMPORTANT]
+> 旁路内核包（[**`v7.4.0-r2`**](https://github.com/wzk4work/orangepi4pro-mainline/releases/tag/v7.4.0-r2)）**不会修改 `/boot/orangepiEnv.txt`**。原有默认内核始终作为安全回退项保留，任何时候断电重启即可回到旧内核。
+
+1. 从 [Releases](https://github.com/wzk4work/orangepi4pro-mainline/releases/tag/v7.4.0-r2) 下载预编译包并校验 SHA256：
    ```bash
    sha256sum -c SHA256SUMS
-   sudo tar -xzf orangepi4pro-linux-7.3.6-sun60i-net-r2.tar.gz -C /
-   sudo depmod -a 7.3.6-sun60i-net+
+   sudo tar -xzf orangepi4pro-linux-7.4.0-sun60i-net-r2.tar.gz -C /
+   sudo depmod -a 7.4.0-sun60i-net+
    ```
 2. 拉取官方 PowerVR GPU 固件（为保持许可证洁净，固件不直接打包在 Git/Release 中）：
    ```bash
    ./scripts/fetch-firmware.sh
    ```
-3. 通过串口（`115200 8N1`）进入 U-Boot 手动旁路引导 `7.3.6-sun60i-net+` 进行验证：
+3. 通过串口（`115200 8N1`）进入 U-Boot 手动旁路引导 `7.4.0-sun60i-net+` 进行验证：
    ```text
    mmc dev 2; mmc rescan; part list mmc 2
-   load mmc 2:1 0x41000000 /boot/uImage-7.3.6-a733-test
-   load mmc 2:1 0x43000000 /boot/dtb-7.3.6-a733-test/allwinner/sun60i-a733-orangepi-4-pro.dtb
+   load mmc 2:1 0x41000000 /boot/uImage-7.4.0-a733-test
+   load mmc 2:1 0x43000000 /boot/dtb-7.4.0-a733-test/allwinner/sun60i-a733-orangepi-4-pro.dtb
    fdt addr 0x43000000; fdt resize 65536
    setenv bootargs 'console=ttyS0,115200 earlycon=uart,mmio32,0x02500000 root=PARTUUID=<你的根分区PARTUUID> rootfstype=ext4 rootwait rw panic=5 oops=panic'
    bootm 0x41000000 - 0x43000000
    ```
-4. *（可选）* 确认所有业务满足预期后，再将默认启动内核切换为 `7.3.6-sun60i-net+`：
+4. *（可选）* 确认所有业务满足预期后，再将默认启动内核切换为 `7.4.0-sun60i-net+`：
    ```bash
-   sudo cp /boot/uImage-7.3.6-a733-test /boot/uImage-7.3.6-sun60i-net+
-   sudo cp /boot/uInitrd-7.3.6-a733-test /boot/uInitrd-7.3.6-sun60i-net+
-   sudo mkdir -p /boot/dtb-7.3.6-sun60i-net+/allwinner
-   sudo cp /boot/dtb-7.3.6-a733-test/allwinner/sun60i-a733-orangepi-4-pro.dtb \
-           /boot/dtb-7.3.6-sun60i-net+/allwinner/sun60i-a733-orangepi-4-pro.dtb
-   sudo sed -i 's/^kernel_release=.*/kernel_release=7.3.6-sun60i-net+/' /boot/orangepiEnv.txt
+   sudo cp /boot/uImage-7.4.0-a733-test /boot/uImage-7.4.0-sun60i-net+
+   sudo cp /boot/uInitrd-7.4.0-a733-test /boot/uInitrd-7.4.0-sun60i-net+
+   sudo mkdir -p /boot/dtb-7.4.0-sun60i-net+/allwinner
+   sudo cp /boot/dtb-7.4.0-a733-test/allwinner/sun60i-a733-orangepi-4-pro.dtb \
+           /boot/dtb-7.4.0-sun60i-net+/allwinner/sun60i-a733-orangepi-4-pro.dtb
+   sudo sed -i 's/^kernel_release=.*/kernel_release=7.4.0-sun60i-net+/' /boot/orangepiEnv.txt
    ```
 
 ---

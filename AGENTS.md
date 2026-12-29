@@ -11,7 +11,7 @@
 | 仓库 / 目录 | 作用 | 当前基线 |
 | :--- | :--- | :--- |
 | **本仓库**（[`wzk4work/orangepi4pro-mainline`](https://github.com/wzk4work/orangepi4pro-mainline)） | 主集成仓：内核 `defconfig`、OOT 驱动源码（`oot/`）、构建/安装/验收脚本（`scripts/`）、宿主机串口自动化工具（`tools/serial/`）、文档（`docs/`）与项目技能（`.agents/skills/`） | `main`（支持 Linux `7.4` 主线 + 兼容 `7.3.x`） |
-| **内核源码仓**（[`wzk4work/linux-allwinner-a733`](https://github.com/wzk4work/linux-allwinner-a733)） | Fork 自上游 Linux，仅叠放 A733 必需补丁以便跨版本 `git rebase` | 分支 `a733-7.4`（基于 `v7.4` 叠 28 个提交，`drivers/pinctrl/` 与 `drivers/dma/` 与上游零差异） |
+| **内核源码仓**（[`wzk4work/linux-allwinner-a733`](https://github.com/wzk4work/linux-allwinner-a733)） | Fork 自上游 Linux，仅叠放 A733 必需补丁以便跨版本 `git rebase` | 分支 `a733-7.4`（基于 `v7.4` 叠 31 个提交，`drivers/pinctrl/` 与 `drivers/dma/` 与上游零差异） |
 | **本地敏感配置**（`.env.local`，已被 `.gitignore` 忽略） | 宿主机串口设备、板端局域网 IP、SSH 用户、`ROOT_PARTUUID`、板端构建目录、Obsidian 文档路径 | 参考 `.env.local.example` |
 
 ### 当前已验收稳定基线（2026-12）

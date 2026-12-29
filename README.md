@@ -47,13 +47,13 @@ orangepi4pro-mainline/
 | :--- | :--- | :---: | :--- |
 | **CPU / SMP / CPUFreq** | Mainline `cpufreq-dt` + `sun60iw2` CCU | Yes | 8 cores online; A55 up to `1794 MHz`, A76 up to `2002 MHz` |
 | **Pinctrl / GPIO / IRQ** | **Mainline `pinctrl-sun60i-a733` + `pinctrl-sun55i-a523-r`** (DT `allwinner,pinmux`) | Yes | 0 custom pinctrl drivers; all 165 pin groups & IRQ banks (`PB..PK`, `PL..PM`) verified |
-| **Memory / eMMC / TF Card / ZRAM** | Mainline `sunxi-mmc` + `zram` | Yes | 7.7 GiB usable RAM (256 MiB CMA), 468 GiB eMMC HS400, TF card (`sdc0`) hot-plug & SDXC cold boot verified |
+| **Memory / eMMC / TF Card / ZRAM** | Mainline `sunxi-mmc` + `zram` | Yes | 7.7 GiB usable RAM (256 MiB CMA), 468 GiB eMMC `50 MHz` DDR52 (~40 MB/s direct read), TF card (`sdc0`) `50 MHz` hot-plug & SDXC cold boot verified |
 | **Clocks / Power Domains / WDT** | `ccu-sun60iw2{,-r,-rtc}`, mainline `sun55i-pck-600` (11 PDs), `sunxi-wdt` | Yes | Upstream 7.4 `ccu_helper_wait_for_lock` atomic poll, 0 warnings, 16 s WDT |
 | **PMIC / Thermal / SID / RTC** | `axp8191` (39 rails), `sun8i-thermal` (5 zones), `sunxi-sid`, `rtc-hym8563` | Yes | Calibrated `cpub/cpul/gpu/npu/ddr` sensors; `/dev/rtc0` working |
 | **Gigabit Ethernet (`end0`)** | Mainline `dwmac-sun55i` (GMAC210 glue) + `motorcomm` YT8531 | Yes | `1000Mbps/Full` (`rgmii-rxid`, 125 MHz clk-out) |
 | **USB 3.1 / 2.0 / 1.1** | `xhci-hcd`, `ehci`/`ohci`, Cadence Combophy, `onboard_usb_dev` | Yes | Bus 01–06 including 10 Gbps USB 3.1 root hub & onboard 4-port Hub |
 | **PCIe RC** | Mainline `msi_create_parent_irq_domain` | Yes | Root bridge `1f6d:abcd (rev 01)` enumerated |
-| **Wi-Fi 6 (`wlan0`)** | In-tree `aic8800_bsp` + `aic8800_fdrv` (adapted to 7.4 `cfg80211` `nl80211_key_type`) | Yes | 5 GHz Wi-Fi 6 80 MHz HE auto-connect, 0% packet loss |
+| **Wi-Fi 6 (`wlan0`)** | In-tree `aic8800_bsp` + `aic8800_fdrv` (adapted to 7.4 `cfg80211` `nl80211_key_type`) | Yes | 5 GHz Wi-Fi 6 80 MHz HE auto-connect (`50 MHz` SDR25 SDIO, ~9 MB/s SSH stream), 0% packet loss |
 | **Bluetooth 5.4 (`hci0`)** | `aic8800_btlpm` (`gpiod`) + `uart1` (1.5 Mbps) + 1.8 V `BLDO5/CLDO1` | Yes | Auto-attached `hci0 UP RUNNING` (HCI/LMP `0xd`), BLE scan OK |
 | **PowerVR BXM-4-64 GPU** | Mainline `drivers/gpu/drm/imagination` (`powervr.ko`) + upstream firmware + Mesa `26.1.6` | Yes | `/dev/dri/card0` + `renderD128`; `BVNC=36.56.104.183`; **Vulkan 1.2 & Zink OpenGL/GLES verified on Debian 13 (`trixie-backports` Mesa `26.1.6`)** |
 | **HDMI 2.0 + Desktop** | `sunxidrm.ko` (7.4 `atomic_create_state`) + `10-sunxi-drm.conf` | Yes | `/dev/dri/card1` (`HDMI-A-1` + `Writeback-1`), `lightdm` + `Xorg :0` + `xfce4-session` auto-start |
@@ -67,36 +67,39 @@ orangepi4pro-mainline/
 
 ## Quick Start (Prebuilt Release — Safe Side-by-Side Install)
 
-> [!IMPORTANT]
-> The side-by-side install **never modifies `/boot/orangepiEnv.txt`**. Your vendor `6.6.98` kernel stays the default fallback — simply power-cycle at any time to return to `6.6.98`.
+> [!TIP]
+> For a fresh install, flash the ready-to-boot **Debian 13.8 XFCE + Linux `7.4.0-sun60i-net+` + Mesa `26.1.6`** community image from [**`v7.4.0-debian13-r2`**](https://github.com/wzk4work/orangepi4pro-mainline/releases/tag/v7.4.0-debian13-r2).
 
-1. Download the prebuilt archive from [Releases](https://github.com/wzk4work/orangepi4pro-mainline/releases) and verify its checksum:
+> [!IMPORTANT]
+> The side-by-side kernel tarball (**[`v7.4.0-r2`](https://github.com/wzk4work/orangepi4pro-mainline/releases/tag/v7.4.0-r2)**) **never modifies `/boot/orangepiEnv.txt`**. Your existing default kernel stays untouched as fallback — simply power-cycle at any time to return.
+
+1. Download the prebuilt archive from [Releases](https://github.com/wzk4work/orangepi4pro-mainline/releases/tag/v7.4.0-r2) and verify its checksum:
    ```bash
    sha256sum -c SHA256SUMS
-   sudo tar -xzf orangepi4pro-linux-7.3.6-sun60i-net-r2.tar.gz -C /
-   sudo depmod -a 7.3.6-sun60i-net+
+   sudo tar -xzf orangepi4pro-linux-7.4.0-sun60i-net-r2.tar.gz -C /
+   sudo depmod -a 7.4.0-sun60i-net+
    ```
 2. Download the official PowerVR GPU firmware (not redistributed in Git/Release for license cleanliness):
    ```bash
    ./scripts/fetch-firmware.sh
    ```
-3. Boot `7.3.6-sun60i-net+` from the U-Boot serial console (`115200 8N1`) to test safely before making it default:
+3. Boot `7.4.0-sun60i-net+` from the U-Boot serial console (`115200 8N1`) to test safely before making it default:
    ```text
    mmc dev 2; mmc rescan; part list mmc 2
-   load mmc 2:1 0x41000000 /boot/uImage-7.3.6-a733-test
-   load mmc 2:1 0x43000000 /boot/dtb-7.3.6-a733-test/allwinner/sun60i-a733-orangepi-4-pro.dtb
+   load mmc 2:1 0x41000000 /boot/uImage-7.4.0-a733-test
+   load mmc 2:1 0x43000000 /boot/dtb-7.4.0-a733-test/allwinner/sun60i-a733-orangepi-4-pro.dtb
    fdt addr 0x43000000; fdt resize 65536
    setenv bootargs 'console=ttyS0,115200 earlycon=uart,mmio32,0x02500000 root=PARTUUID=<YOUR-ROOT-PARTUUID> rootfstype=ext4 rootwait rw panic=5 oops=panic'
    bootm 0x41000000 - 0x43000000
    ```
-4. *(Optional)* Only after verifying everything on your board, switch `/boot/orangepiEnv.txt` to boot `7.3.6-sun60i-net+` by default:
+4. *(Optional)* Only after verifying everything on your board, switch `/boot/orangepiEnv.txt` to boot `7.4.0-sun60i-net+` by default:
    ```bash
-   sudo cp /boot/uImage-7.3.6-a733-test /boot/uImage-7.3.6-sun60i-net+
-   sudo cp /boot/uInitrd-7.3.6-a733-test /boot/uInitrd-7.3.6-sun60i-net+
-   sudo mkdir -p /boot/dtb-7.3.6-sun60i-net+/allwinner
-   sudo cp /boot/dtb-7.3.6-a733-test/allwinner/sun60i-a733-orangepi-4-pro.dtb \
-           /boot/dtb-7.3.6-sun60i-net+/allwinner/sun60i-a733-orangepi-4-pro.dtb
-   sudo sed -i 's/^kernel_release=.*/kernel_release=7.3.6-sun60i-net+/' /boot/orangepiEnv.txt
+   sudo cp /boot/uImage-7.4.0-a733-test /boot/uImage-7.4.0-sun60i-net+
+   sudo cp /boot/uInitrd-7.4.0-a733-test /boot/uInitrd-7.4.0-sun60i-net+
+   sudo mkdir -p /boot/dtb-7.4.0-sun60i-net+/allwinner
+   sudo cp /boot/dtb-7.4.0-a733-test/allwinner/sun60i-a733-orangepi-4-pro.dtb \
+           /boot/dtb-7.4.0-sun60i-net+/allwinner/sun60i-a733-orangepi-4-pro.dtb
+   sudo sed -i 's/^kernel_release=.*/kernel_release=7.4.0-sun60i-net+/' /boot/orangepiEnv.txt
    ```
 
 ---
